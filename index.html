@@ -1,0 +1,1093 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <!-- รองรับการเพิ่มไปยังหน้าจอโฮม (Add to Home Screen) บน iPad Safari แบบเต็มหน้าจอ -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="ชุดทดสอบหินฝุ่น/DCP">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="theme-color" content="#0369a1">
+    <title>ชุดทดสอบการปลอมปนหินฝุ่นในกระดูกป่นหรือไดแคลเซียมฟอสเฟต - Interactive Flip Book</title>
+    <!-- โหลด Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- โหลดฟอนต์ภาษาไทย Prompt และ Sarabun จาก Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Prompt', 'sans-serif'],
+                        body: ['Sarabun', 'sans-serif'],
+                    },
+                    colors: {
+                        lab: {
+                            50: '#f0f9ff',
+                            100: '#e0f2fe',
+                            200: '#bae6fd',
+                            300: '#7dd3fc',
+                            400: '#38bdf8',
+                            500: '#0ea5e9',
+                            600: '#0284c7',
+                            700: '#0369a1',
+                            800: '#075985',
+                            900: '#0c4a6e',
+                        },
+                        gold: {
+                            50: '#fefce8',
+                            100: '#fef9c3',
+                            200: '#fef08a',
+                            300: '#fde047',
+                            400: '#facc15',
+                            500: '#eab308',
+                            600: '#ca8a04',
+                        },
+                        paper: '#f8fafc'
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* ตั้งค่าพื้นฐานและการจัดวาง 3D Perspective รองรับ Safe Area บน iPad และมือถือ */
+        body {
+            background: radial-gradient(circle at center, #e6f0fa 0%, #cbd9e8 100%);
+            min-height: 100dvh;
+            padding-top: max(1rem, env(safe-area-inset-top));
+            padding-bottom: max(1rem, env(safe-area-inset-bottom));
+            padding-left: max(0.75rem, env(safe-area-inset-left));
+            padding-right: max(0.75rem, env(safe-area-inset-right));
+            overflow-x: hidden;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* พื้นผิวกระดาษลายจุด/หกเหลี่ยมทางวิทยาศาสตร์อ่อนๆ */
+        .paper-texture {
+            background-color: #fbfdff;
+            background-image: radial-gradient(#cbd5e1 0.8px, transparent 0.8px);
+            background-size: 16px 16px;
+        }
+
+        /* คอนเทนเนอร์หลักของหนังสือ 3D ปรับขนาดตามหน้าจอมือถือ iPad แนวตั้ง และแนวนอน */
+        .book-scene {
+            perspective: 2500px;
+            width: 100%;
+            max-width: 560px;
+            height: 700px;
+            max-height: 78dvh;
+            position: relative;
+        }
+
+        /* ขนาดเหมาะสำหรับหน้าจอ iPad / แท็บเล็ตแนวตั้ง */
+        @media (min-width: 768px) {
+            .book-scene {
+                max-width: 660px;
+                height: 820px;
+                max-height: 80dvh;
+            }
+        }
+
+        /* ขนาดเหมาะสำหรับหน้าจอ iPad แนวนอน (Landscape) */
+        @media (min-width: 768px) and (orientation: landscape) {
+            .book-scene {
+                max-width: 760px;
+                height: 580px;
+                max-height: 74dvh;
+            }
+        }
+
+        @media (max-width: 640px) {
+            .book-scene {
+                height: 620px;
+                max-height: 75dvh;
+            }
+        }
+
+        /* แผ่นกระดาษ (Sheet) แต่ละแผ่นมีด้านหน้าและด้านหลัง */
+        .sheet {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            transform-origin: left center;
+            transform-style: preserve-3d;
+            transition: transform 0.85s cubic-bezier(0.645, 0.045, 0.355, 1.000), box-shadow 0.85s ease;
+            border-radius: 6px 18px 18px 6px;
+            box-shadow: 0 12px 30px -5px rgba(15, 45, 80, 0.18), 0 4px 10px -2px rgba(15, 45, 80, 0.1);
+            cursor: pointer;
+        }
+
+        /* ด้านหน้าและด้านหลังของแผ่นกระดาษ */
+        .face {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            -webkit-backface-visibility: hidden;
+            border-radius: 6px 18px 18px 6px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* เงาสันหนังสือด้านซ้าย */
+        .face-front::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            bottom: 0;
+            width: 24px;
+            background: linear-gradient(to right, rgba(0,0,0,0.14) 0%, rgba(0,0,0,0.04) 40%, rgba(0,0,0,0) 100%);
+            pointer-events: none;
+            z-index: 20;
+        }
+
+        /* ด้านหลังของแผ่นกระดาษ (สำหรับแสดงด้านหลังตอนพลิก) */
+        .face-back {
+            transform: rotateY(180deg);
+            background: linear-gradient(to left, #eef4fa 0%, #dce7f3 100%);
+            border-radius: 18px 6px 6px 18px;
+        }
+
+        /* สถานะเมื่อพลิกหน้ากระดาษแล้ว */
+        .sheet.flipped {
+            transform: rotateY(-178deg);
+            box-shadow: -8px 10px 25px rgba(0, 0, 0, 0.08);
+            pointer-events: none;
+        }
+
+        /* เอฟเฟกต์มุมกระดาษพับเล็กน้อยเมื่อชี้เมาส์ (Page Curl Hint) */
+        .corner-curl {
+            position: absolute;
+            bottom: 0;
+            right: 0;
+            width: 48px;
+            height: 48px;
+            background: linear-gradient(135deg, transparent 48%, rgba(0,0,0,0.06) 50%, #e2edf8 54%, #ffffff 100%);
+            border-top-left-radius: 10px;
+            box-shadow: -3px -3px 8px rgba(0,0,0,0.08);
+            transition: all 0.3s ease;
+            z-index: 30;
+            pointer-events: none;
+        }
+
+        .sheet:hover .corner-curl,
+        .sheet:active .corner-curl {
+            width: 64px;
+            height: 64px;
+        }
+
+        /* แถบเลื่อนภายในหน้ากระดาษ */
+        .page-scroll {
+            -webkit-overflow-scrolling: touch;
+        }
+        .page-scroll::-webkit-scrollbar {
+            width: 5px;
+        }
+        .page-scroll::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .page-scroll::-webkit-scrollbar-thumb {
+            background: rgba(3, 105, 161, 0.28);
+            border-radius: 9999px;
+        }
+
+        /* แอนิเมชันลอยเบาๆ สำหรับไอคอนหน้าปก */
+        @keyframes floatSlow {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-6px); }
+        }
+        .animate-float {
+            animation: floatSlow 3.5s ease-in-out infinite;
+        }
+
+        /* แอนิเมชันฟองก๊าซ CO2 ลอยขึ้น */
+        @keyframes bubbleRise {
+            0%, 100% { transform: translateY(0) scale(1); opacity: 0.85; }
+            50% { transform: translateY(-3px) scale(1.15); opacity: 1; }
+        }
+        .bubble-anim {
+            animation: bubbleRise 1.8s ease-in-out infinite;
+        }
+    </style>
+</head>
+<body class="flex flex-col items-center justify-between text-slate-800">
+
+    <!-- แถบเครื่องมือด้านบน (Header Controls) -->
+    <header class="w-full max-w-[560px] md:max-w-[660px] md:landscape:max-w-[760px] flex items-center justify-between mb-2 md:mb-3 px-1">
+        <div class="flex items-center gap-2.5 md:gap-3">
+            <span class="inline-flex items-center justify-center w-9 h-9 md:w-11 md:h-11 rounded-full bg-lab-700 text-white shadow-sm">
+                <!-- ไอคอนขวดทดลองทางเคมี -->
+                <svg class="w-5 h-5 md:w-6 md:h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 3h6M10 3v5.172a2 2 0 01-.586 1.414l-4.828 4.828A2 2 0 004 15.828V18a3 3 0 003 3h10a3 3 0 003-3v-2.172a2 2 0 00-.586-1.414l-4.828-4.828A2 2 0 0114 8.172V3"/>
+                    <path stroke-linecap="round" d="M6.5 15h11"/>
+                </svg>
+            </span>
+            <div>
+                <h1 class="text-sm sm:text-base md:text-lg font-semibold text-slate-800 leading-tight">คู่มือปฏิบัติการทดสอบ</h1>
+                <p class="text-[11px] md:text-xs text-slate-500">แตะหน้ากระดาษ ปัดซ้าย-ขวา หรือใช้ปุ่มด้านล่างเพื่อพลิกหน้า</p>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-2.5">
+            <!-- ปุ่มเปิด/ปิดเสียงพลิกกระดาษ -->
+            <button id="soundToggleBtn" type="button" title="เปิด/ปิดเสียงพลิกกระดาษ" class="p-2.5 md:p-3 rounded-full bg-white/85 hover:bg-white text-slate-600 hover:text-lab-700 shadow-sm border border-slate-200/80 transition active:scale-95">
+                <svg id="soundOnIcon" class="w-4 h-4 md:w-5 md:h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/>
+                </svg>
+                <svg id="soundOffIcon" class="w-4 h-4 md:w-5 md:h-5 hidden text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15zM17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2"/>
+                </svg>
+            </button>
+
+            <!-- ป้ายแสดงเลขหน้า -->
+            <div class="px-3.5 py-2 md:px-4 md:py-2 rounded-full bg-white/95 border border-lab-200 shadow-sm text-xs sm:text-sm md:text-base font-semibold text-lab-800">
+                หน้า <span id="pageIndicator" class="text-lab-600">1</span> / 6
+            </div>
+        </div>
+    </header>
+
+    <!-- พื้นที่แสดงผล Flip Book 3D -->
+    <main class="w-full flex-1 flex items-center justify-center my-auto">
+        <div class="book-scene" id="bookScene">
+            
+            <!-- แผ่นที่ 6 (หน้า 6: การทำความสะอาดและเก็บอุปกรณ์หลังการทดสอบ - อยู่ล่างสุด) -->
+            <div class="sheet" id="sheet6" style="z-index: 10;" data-page="6">
+                <div class="face face-front paper-texture border border-slate-200/90 p-5 sm:p-7 md:p-8 flex flex-col justify-between">
+                    <div class="page-scroll overflow-y-auto pr-1">
+                        <!-- ส่วนหัวหน้า 6 -->
+                        <div class="flex items-center justify-between border-b-2 border-sky-400/60 pb-2.5 md:pb-3 mb-4">
+                            <div class="flex items-center gap-2.5">
+                                <span class="w-7 h-7 md:w-9 md:h-9 rounded-lg bg-sky-600 text-white flex items-center justify-center text-sm md:text-base font-bold shadow-sm">6</span>
+                                <h2 class="text-base sm:text-lg md:text-xl font-bold text-slate-800 leading-tight">การทำความสะอาดและเก็บอุปกรณ์</h2>
+                            </div>
+                            <span class="text-[11px] md:text-xs font-medium px-2.5 py-1 rounded-full bg-sky-100 text-sky-800 whitespace-nowrap">หลังการทดสอบ</span>
+                        </div>
+
+                        <!-- กล่องคำแนะนำหลักสำหรับนิสิต -->
+                        <div class="bg-gradient-to-br from-sky-50 to-cyan-50/80 rounded-2xl p-4 md:p-5 border border-sky-200 shadow-sm mb-4">
+                            <div class="flex items-center gap-2.5 mb-2">
+                                <div class="w-8 h-8 md:w-9 md:h-9 rounded-full bg-sky-600 text-white flex items-center justify-center flex-shrink-0 shadow-sm">
+                                    <svg class="w-4 h-4 md:w-5 md:h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 14l9-5-9-5-9 5 9 5z"/>
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 14l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14z"/>
+                                    </svg>
+                                </div>
+                                <h3 class="text-sm sm:text-base md:text-lg font-bold text-sky-900">ข้อปฏิบัติสำหรับนิสิตหลังเสร็จสิ้นการทดลอง</h3>
+                            </div>
+                            <p class="font-body text-xs sm:text-sm md:text-base text-slate-700 leading-relaxed">
+                                เมื่อบันทึกผลการทดสอบเรียบร้อยแล้ว <strong>ให้นิสิตล้างทำความสะอาดอุปกรณ์</strong> ที่ใช้ในการทดลอง <strong>เช็ดให้สะอาดและแห้งสนิท</strong> จากนั้น<strong>เก็บเข้าที่ให้เรียบร้อยตามเดิม</strong> เพื่อความพร้อมสำหรับการใช้งานในครั้งต่อไป
+                            </p>
+                        </div>
+
+                        <!-- 3 ขั้นตอนการดูแลอุปกรณ์ -->
+                        <div class="space-y-2.5 md:space-y-3">
+                            <!-- ขั้นตอนที่ 1: ล้างทำความสะอาด -->
+                            <div class="flex items-center gap-3 md:gap-4 p-3 md:p-3.5 rounded-2xl bg-white border border-slate-200/80 shadow-sm">
+                                <div class="w-11 h-11 md:w-12 md:h-12 rounded-xl bg-sky-100 text-sky-600 flex items-center justify-center flex-shrink-0">
+                                    <svg class="w-6 h-6 md:w-7 md:h-7" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 2.69l5.66 5.66a8 8 0 11-11.31 0z"/>
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 14a3 3 0 003 3"/>
+                                    </svg>
+                                </div>
+                                <div class="flex-1">
+                                    <div class="flex items-center gap-2">
+                                        <span class="px-2 py-0.5 rounded-full bg-sky-600 text-white text-[10px] md:text-xs font-bold">ขั้นที่ 1</span>
+                                        <h4 class="font-bold text-slate-800 text-sm md:text-base">ล้างทำความสะอาดอุปกรณ์</h4>
+                                    </div>
+                                    <p class="text-xs md:text-sm font-body text-slate-600 mt-0.5 leading-snug">
+                                        กำจัดของเสียจากการทดสอบตามข้อกำหนด แล้วล้าง <strong>จานหลุม 6 หลุม</strong> และ <strong>ช้อนตวงตัวอย่าง 1 กรัม</strong> ด้วยน้ำสะอาดจนหมดคราบสารเคมี
+                                    </p>
+                                </div>
+                            </div>
+
+                            <!-- ขั้นตอนที่ 2: เช็ดให้สะอาดและแห้งสนิท -->
+                            <div class="flex items-center gap-3 md:gap-4 p-3 md:p-3.5 rounded-2xl bg-white border border-slate-200/80 shadow-sm">
+                                <div class="w-11 h-11 md:w-12 md:h-12 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center flex-shrink-0">
+                                    <svg class="w-6 h-6 md:w-7 md:h-7" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"/>
+                                    </svg>
+                                </div>
+                                <div class="flex-1">
+                                    <div class="flex items-center gap-2">
+                                        <span class="px-2 py-0.5 rounded-full bg-amber-500 text-white text-[10px] md:text-xs font-bold">ขั้นที่ 2</span>
+                                        <h4 class="font-bold text-slate-800 text-sm md:text-base">เช็ดให้สะอาดและแห้งสนิท</h4>
+                                    </div>
+                                    <p class="text-xs md:text-sm font-body text-slate-600 mt-0.5 leading-snug">
+                                        ใช้กระดาษทิชชูหรือผ้าสะอาดเช็ดอุปกรณ์ทุกชิ้นให้แห้งสนิท ป้องกันความชื้นตกค้างในหลุมทดสอบ
+                                    </p>
+                                </div>
+                            </div>
+
+                            <!-- ขั้นตอนที่ 3: เก็บเข้าที่ตามเดิม -->
+                            <div class="flex items-center gap-3 md:gap-4 p-3 md:p-3.5 rounded-2xl bg-white border border-slate-200/80 shadow-sm">
+                                <div class="w-11 h-11 md:w-12 md:h-12 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center flex-shrink-0">
+                                    <svg class="w-6 h-6 md:w-7 md:h-7" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>
+                                    </svg>
+                                </div>
+                                <div class="flex-1">
+                                    <div class="flex items-center gap-2">
+                                        <span class="px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] md:text-xs font-bold">ขั้นที่ 3</span>
+                                        <h4 class="font-bold text-slate-800 text-sm md:text-base">เก็บเข้าที่ตามเดิม</h4>
+                                    </div>
+                                    <p class="text-xs md:text-sm font-body text-slate-600 mt-0.5 leading-snug">
+                                        ปิดฝาขวดสารละลาย <strong>HCl 50%</strong>, <strong>Ammonium molybdate 10%</strong> และซองตัวอย่างให้สนิท แล้วจัดเก็บอุปกรณ์ทั้งหมดเข้าที่เดิมให้เรียบร้อย
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- ส่วนท้ายหน้า 6 -->
+                    <div class="pt-2.5 border-t border-slate-200/80 flex items-center justify-between text-xs md:text-sm text-slate-500 mt-2">
+                        <span>หน้าสุดท้าย (6 / 6)</span>
+                        <button type="button" onclick="resetBook(event)" class="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-lab-100 hover:bg-lab-200 text-lab-800 font-semibold transition active:scale-95">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                            </svg>
+                            กลับไปหน้าปก
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- แผ่นที่ 5 (หน้า 5: การควบคุมคุณภาพ QC และความปลอดภัย) -->
+            <div class="sheet" id="sheet5" style="z-index: 20;" data-page="5">
+                <div class="face face-front paper-texture border border-slate-200/90 p-5 sm:p-7 md:p-8 flex flex-col justify-between">
+                    <div class="page-scroll overflow-y-auto pr-1 space-y-4">
+                        <!-- ส่วนหัวหน้า 5 -->
+                        <div class="flex items-center justify-between border-b-2 border-emerald-500/60 pb-2.5 md:pb-3">
+                            <div class="flex items-center gap-2.5">
+                                <span class="w-7 h-7 md:w-9 md:h-9 rounded-lg bg-emerald-600 text-white flex items-center justify-center text-sm md:text-base font-bold shadow-sm">5</span>
+                                <h2 class="text-base sm:text-lg md:text-xl font-bold text-slate-800">การควบคุมคุณภาพ (QC) & ความปลอดภัย</h2>
+                            </div>
+                            <span class="text-[11px] md:text-xs font-medium px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 whitespace-nowrap">มาตรฐาน QC</span>
+                        </div>
+
+                        <!-- ตารางการควบคุมคุณภาพ (QC) -->
+                        <div class="bg-white rounded-2xl p-3.5 md:p-4 border border-emerald-200 shadow-sm">
+                            <div class="flex items-center justify-between mb-2.5">
+                                <h3 class="text-sm sm:text-base md:text-lg font-bold text-emerald-800 flex items-center gap-1.5">
+                                    <svg class="w-5 h-5 text-emerald-600" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/>
+                                    </svg>
+                                    การควบคุมคุณภาพ (QC)
+                                </h3>
+                                <span class="text-[11px] md:text-xs font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200">
+                                    ทดสอบตัวอย่างมาตรฐานทุกครั้ง
+                                </span>
+                            </div>
+
+                            <div class="overflow-hidden rounded-xl border border-slate-200">
+                                <table class="w-full text-left border-collapse text-xs sm:text-sm md:text-base">
+                                    <thead>
+                                        <tr class="bg-lab-100 text-lab-900 font-bold">
+                                            <th class="py-2.5 px-3 border-b border-slate-200">ตัวอย่างควบคุม</th>
+                                            <th class="py-2.5 px-3 border-b border-l border-slate-200">ผลที่คาดหวัง</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody class="font-body divide-y divide-slate-200 bg-white">
+                                        <tr>
+                                            <td class="py-2.5 px-3 font-semibold text-slate-800">หินฝุ่น (Limestone)</td>
+                                            <td class="py-2.5 px-3 border-l border-slate-200 text-sky-700 font-semibold">
+                                                <span class="inline-flex items-center gap-1.5">
+                                                    <span class="w-2.5 h-2.5 rounded-full bg-sky-500"></span>
+                                                    เกิดฟองชัดเจน
+                                                </span>
+                                            </td>
+                                        </tr>
+                                        <tr>
+                                            <td class="py-2.5 px-3 font-semibold text-slate-800">Dicalcium Phosphate</td>
+                                            <td class="py-2.5 px-3 border-l border-slate-200 text-amber-600 font-semibold">
+                                                <span class="inline-flex items-center gap-1.5">
+                                                    <span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
+                                                    เกิดตะกอนสีเหลือง
+                                                </span>
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <!-- กล่องความปลอดภัย (Safety) -->
+                        <div class="bg-gradient-to-br from-amber-50 to-yellow-50/90 rounded-2xl p-4 md:p-5 border-2 border-amber-300 shadow-sm">
+                            <div class="flex items-center gap-3 mb-3">
+                                <div class="w-10 h-10 md:w-11 md:h-11 rounded-xl bg-lab-700 text-white flex items-center justify-center flex-shrink-0 shadow-sm">
+                                    <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
+                                    </svg>
+                                </div>
+                                <div>
+                                    <h3 class="text-base sm:text-lg font-bold text-lab-900">ความปลอดภัยในการปฏิบัติงาน</h3>
+                                    <span class="inline-block text-[11px] font-bold px-2 py-0.5 rounded bg-amber-300/80 text-amber-950">
+                                        คำเตือน: สารเคมีมีความกัดกร่อน
+                                    </span>
+                                </div>
+                            </div>
+
+                            <ul class="space-y-2.5 text-xs sm:text-sm md:text-[15.5px] font-body text-slate-800">
+                                <li class="flex items-start gap-2.5">
+                                    <span class="w-5 h-5 rounded-full bg-emerald-500 text-white flex items-center justify-center flex-shrink-0 mt-0.5 text-xs font-bold">✓</span>
+                                    <span><strong>สวมอุปกรณ์ป้องกัน</strong> (แว่นตานิรภัย ถุงมือ เสื้อกาวน์) และปฏิบัติตาม SOP อย่างเคร่งครัด</span>
+                                </li>
+                                <li class="flex items-start gap-2.5">
+                                    <span class="w-5 h-5 rounded-full bg-emerald-500 text-white flex items-center justify-center flex-shrink-0 mt-0.5 text-xs font-bold">✓</span>
+                                    <span>หากสารเคมีสัมผัสผิวหนัง <strong>ให้ล้างด้วยน้ำสะอาดปริมาณมากทันที</strong></span>
+                                </li>
+                                <li class="flex items-start gap-2.5">
+                                    <span class="w-5 h-5 rounded-full bg-emerald-500 text-white flex items-center justify-center flex-shrink-0 mt-0.5 text-xs font-bold">✓</span>
+                                    <span><strong>กำจัดของเสียตามข้อกำหนด</strong> ของห้องปฏิบัติการอย่างถูกต้อง</span>
+                                </li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <!-- ส่วนท้ายหน้า 5 -->
+                    <div class="pt-2.5 border-t border-slate-200/80 flex items-center justify-between text-xs md:text-sm text-slate-400 mt-2">
+                        <span>หน้า 5 / 6</span>
+                        <span class="text-lab-700 font-medium">แตะหรือปัดเพื่อดูการทำความสะอาดและเก็บอุปกรณ์ &rarr;</span>
+                    </div>
+                    <div class="corner-curl"></div>
+                </div>
+                <div class="face face-back"></div>
+            </div>
+
+            <!-- แผ่นที่ 4 (หน้า 4: วิธีการทดสอบ 3 ขั้นตอน และการแปลผลการทดสอบ) -->
+            <div class="sheet" id="sheet4" style="z-index: 30;" data-page="4">
+                <div class="face face-front paper-texture border border-slate-200/90 p-5 sm:p-7 md:p-8 flex flex-col justify-between">
+                    <div class="flex flex-col flex-1 min-h-0">
+                        <!-- ส่วนหัวหน้า 4 -->
+                        <div class="flex items-center justify-between border-b-2 border-lab-400/60 pb-2.5 md:pb-3 mb-3 flex-shrink-0">
+                            <div class="flex items-center gap-2.5">
+                                <span class="w-7 h-7 md:w-9 md:h-9 rounded-lg bg-lab-700 text-white flex items-center justify-center text-sm md:text-base font-bold shadow-sm">4</span>
+                                <h2 class="text-lg sm:text-xl md:text-2xl font-bold text-slate-800">วิธีการทดสอบ และการแปลผล</h2>
+                            </div>
+                            <span class="text-[11px] md:text-xs font-medium px-2.5 py-1 rounded-full bg-lab-100 text-lab-800">3 ขั้นตอน</span>
+                        </div>
+
+                        <!-- เนื้อหาแบ่ง 2 ส่วน -->
+                        <div class="page-scroll overflow-y-auto flex-1 pr-1 space-y-3.5 md:landscape:grid md:landscape:grid-cols-2 md:landscape:gap-4 md:landscape:space-y-0">
+                            
+                            <!-- ส่วนที่ 1: วิธีการทดสอบ 3 ขั้นตอน -->
+                            <div class="bg-white/95 rounded-2xl p-3.5 md:p-4 border border-slate-200/80 shadow-sm">
+                                <h3 class="text-sm sm:text-base md:text-lg font-bold text-lab-800 mb-2.5 flex items-center gap-1.5">
+                                    <svg class="w-4 h-4 md:w-5 md:h-5 text-lab-600" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/>
+                                    </svg>
+                                    วิธีการทดสอบ (3 ขั้นตอน)
+                                </h3>
+                                <ol class="space-y-2.5 text-xs sm:text-sm md:text-[15px] font-body text-slate-700">
+                                    <li class="flex items-start gap-2.5">
+                                        <span class="flex-shrink-0 w-5 h-5 md:w-6 md:h-6 rounded-full bg-lab-600 text-white font-sans font-bold text-xs flex items-center justify-center mt-0.5">1</span>
+                                        <div>
+                                            <strong class="text-slate-900">เตรียมตัวอย่าง:</strong> ตักตัวอย่างประมาณ <strong>1–2 กรัม</strong> ใส่ลงในจานหลุม กระจายตัวอย่างให้เป็นชั้นบาง ๆ
+                                        </div>
+                                    </li>
+                                    <li class="flex items-start gap-2.5">
+                                        <span class="flex-shrink-0 w-5 h-5 md:w-6 md:h-6 rounded-full bg-lab-600 text-white font-sans font-bold text-xs flex items-center justify-center mt-0.5">2</span>
+                                        <div>
+                                            <strong class="text-slate-900">ทดสอบด้วย HCl 50%:</strong> หยดกรดเกลือ 50% ลงบนตัวอย่างอย่างช้า ๆ เริ่ม <strong>2–3 หยด</strong> หากยังไม่เห็นปฏิกิริยา ค่อย ๆ เพิ่มทีละหยดจนทั่วถึง สังเกตการเกิดฟองก๊าซ
+                                        </div>
+                                    </li>
+                                    <li class="flex items-start gap-2.5">
+                                        <span class="flex-shrink-0 w-5 h-5 md:w-6 md:h-6 rounded-full bg-lab-600 text-white font-sans font-bold text-xs flex items-center justify-center mt-0.5">3</span>
+                                        <div>
+                                            <strong class="text-slate-900">ทดสอบด้วย Ammonium molybdate 10%:</strong> หลังสังเกตปฏิกิริยากับกรดแล้ว หยดสารละลายลงในหลุมเดิมทีละ <strong>2–3 หยด</strong> สังเกตการเกิดตะกอนสีเหลือง
+                                        </div>
+                                    </li>
+                                </ol>
+                            </div>
+
+                            <!-- ส่วนที่ 2: ตารางการแปลผลการทดสอบและภาพจำลองในจานหลุม -->
+                            <div class="space-y-2.5">
+                                <h3 class="text-sm sm:text-base md:text-lg font-bold text-slate-800 flex items-center gap-1.5">
+                                    <svg class="w-4 h-4 md:w-5 md:h-5 text-lab-600" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                                    </svg>
+                                    การแปลผลการทดสอบ
+                                </h3>
+
+                                <!-- ตารางเปรียบเทียบผล -->
+                                <div class="overflow-hidden rounded-xl border border-lab-200 shadow-sm bg-white">
+                                    <table class="w-full text-center border-collapse text-xs sm:text-sm">
+                                        <thead>
+                                            <tr class="bg-lab-700 text-white font-semibold">
+                                                <th class="py-2 px-2 text-left">ผลการทดสอบ</th>
+                                                <th class="py-2 px-2 border-l border-lab-500">หินฝุ่น</th>
+                                                <th class="py-2 px-2 border-l border-lab-500">Dicalcium Phosphate</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody class="font-body divide-y divide-slate-200">
+                                            <tr>
+                                                <td class="py-2 px-2 text-left font-medium text-slate-800">เกิดฟองจาก HCl</td>
+                                                <td class="py-2 px-2 border-l border-slate-200 font-bold text-sky-700 bg-sky-50/60">พบ</td>
+                                                <td class="py-2 px-2 border-l border-slate-200 text-slate-500">ไม่พบ</td>
+                                            </tr>
+                                            <tr>
+                                                <td class="py-2 px-2 text-left font-medium text-slate-800">ตะกอนเหลืองจาก Ammonium molybdate</td>
+                                                <td class="py-2 px-2 border-l border-slate-200 text-slate-500">ไม่พบ</td>
+                                                <td class="py-2 px-2 border-l border-slate-200 font-bold text-amber-600 bg-amber-50/70">พบ</td>
+                                            </tr>
+                                            <tr class="bg-slate-50 font-sans font-bold">
+                                                <td class="py-2 px-2 text-left text-slate-900">สรุปผล</td>
+                                                <td class="py-2 px-2 border-l border-slate-200 text-sky-800">มีหินฝุ่น</td>
+                                                <td class="py-2 px-2 border-l border-slate-200 text-emerald-700">มีฟอสเฟต (DCP)</td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+
+                                <!-- ภาพจำลองปฏิกิริยาในจานหลุม -->
+                                <div class="grid grid-cols-2 gap-2.5">
+                                    <!-- หลุมที่ 1: เกิดฟอง = มีหินฝุ่น -->
+                                    <div class="flex items-center gap-2.5 p-2.5 rounded-xl bg-sky-50 border border-sky-200">
+                                        <div class="w-11 h-11 rounded-full bg-white border-2 border-sky-400 relative flex items-center justify-center flex-shrink-0 shadow-inner">
+                                            <span class="w-2.5 h-2.5 rounded-full bg-sky-200 border border-sky-400 absolute top-1.5 left-2 bubble-anim"></span>
+                                            <span class="w-3 h-3 rounded-full bg-sky-100 border border-sky-400 absolute bottom-2 right-2 bubble-anim" style="animation-delay: 0.4s;"></span>
+                                            <span class="w-2 h-2 rounded-full bg-sky-300/60 absolute top-4 right-2.5 bubble-anim" style="animation-delay: 0.8s;"></span>
+                                            <span class="w-2 h-2 rounded-full bg-sky-200 border border-sky-400 absolute bottom-2 left-3"></span>
+                                        </div>
+                                        <div>
+                                            <p class="text-xs font-bold text-sky-900 leading-tight">เกิดฟองก๊าซ</p>
+                                            <p class="text-[11px] font-semibold text-sky-700">= มีหินฝุ่น</p>
+                                        </div>
+                                    </div>
+
+                                    <!-- หลุมที่ 2: ตะกอนเหลือง = มีฟอสเฟต -->
+                                    <div class="flex items-center gap-2.5 p-2.5 rounded-xl bg-amber-50 border border-amber-200">
+                                        <div class="w-11 h-11 rounded-full bg-yellow-300 border-2 border-amber-400 relative flex items-center justify-center flex-shrink-0 shadow-inner">
+                                            <div class="w-7 h-7 rounded-full bg-amber-400/70 blur-[1px]"></div>
+                                        </div>
+                                        <div>
+                                            <p class="text-xs font-bold text-amber-900 leading-tight">ตะกอนเหลือง</p>
+                                            <p class="text-[11px] font-semibold text-amber-700">= มีฟอสเฟต</p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                        </div>
+                    </div>
+
+                    <!-- ส่วนท้ายหน้า 4 -->
+                    <div class="pt-2.5 border-t border-slate-200/80 flex items-center justify-between text-xs md:text-sm text-slate-400 mt-2 flex-shrink-0">
+                        <span>หน้า 4 / 6</span>
+                        <span class="text-lab-700 font-medium">แตะหรือปัดเพื่อดูการควบคุมคุณภาพ (QC) &rarr;</span>
+                    </div>
+                    <div class="corner-curl"></div>
+                </div>
+                <div class="face face-back"></div>
+            </div>
+
+            <!-- แผ่นที่ 3 (หน้า 3: อุปกรณ์และสารเคมี และข้อควรระวัง) -->
+            <div class="sheet" id="sheet3" style="z-index: 40;" data-page="3">
+                <div class="face face-front paper-texture border border-slate-200/90 p-5 sm:p-7 md:p-8 flex flex-col justify-between">
+                    <div class="page-scroll overflow-y-auto pr-1">
+                        <!-- ส่วนหัวหน้า 3 -->
+                        <div class="flex items-center justify-between border-b-2 border-lab-400/60 pb-2.5 md:pb-3 mb-3.5">
+                            <div class="flex items-center gap-2.5">
+                                <span class="w-7 h-7 md:w-9 md:h-9 rounded-lg bg-lab-700 text-white flex items-center justify-center text-sm md:text-base font-bold shadow-sm">3</span>
+                                <h2 class="text-lg sm:text-xl md:text-2xl font-bold text-slate-800">อุปกรณ์และสารเคมี</h2>
+                            </div>
+                            <span class="text-[11px] md:text-xs font-medium px-2.5 py-1 rounded-full bg-lab-100 text-lab-800">รายการในชุดทดสอบ</span>
+                        </div>
+
+                        <!-- รายการอุปกรณ์และสารเคมี 5 รายการ -->
+                        <div class="space-y-2.5 md:landscape:grid md:landscape:grid-cols-2 md:landscape:gap-2.5 md:landscape:space-y-0 mb-4">
+                            <!-- รายการ 1 -->
+                            <div class="flex items-center justify-between p-2.5 md:p-3 rounded-xl bg-white border border-slate-200/80 shadow-sm">
+                                <div class="flex items-center gap-2.5">
+                                    <div class="w-9 h-9 md:w-10 md:h-10 rounded-lg bg-sky-50 text-sky-600 flex items-center justify-center border border-sky-100 flex-shrink-0">
+                                        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                                            <rect x="2" y="5" width="20" height="14" rx="2"/>
+                                            <circle cx="7" cy="9.5" r="1.8"/><circle cx="12" cy="9.5" r="1.8"/><circle cx="17" cy="9.5" r="1.8"/>
+                                            <circle cx="7" cy="14.5" r="1.8"/><circle cx="12" cy="14.5" r="1.8"/><circle cx="17" cy="14.5" r="1.8"/>
+                                        </svg>
+                                    </div>
+                                    <div>
+                                        <p class="font-semibold text-slate-800 text-xs sm:text-sm md:text-base">จานหลุม 6 หลุม</p>
+                                        <p class="text-[11px] text-slate-500 font-body">สำหรับใส่ตัวอย่างทดสอบ</p>
+                                    </div>
+                                </div>
+                                <span class="px-2.5 py-1 rounded-full bg-lab-100 text-lab-900 font-bold text-xs sm:text-sm whitespace-nowrap">1 อัน</span>
+                            </div>
+
+                            <!-- รายการ 2 -->
+                            <div class="flex items-center justify-between p-2.5 md:p-3 rounded-xl bg-white border border-slate-200/80 shadow-sm">
+                                <div class="flex items-center gap-2.5">
+                                    <div class="w-9 h-9 md:w-10 md:h-10 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center border border-indigo-100 flex-shrink-0">
+                                        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M19 6a4 4 0 00-5.657 0L11 8.343 4.343 15a2 2 0 102.828 2.828L13.828 11.17 16.17 8.83A4 4 0 0019 6z"/>
+                                        </svg>
+                                    </div>
+                                    <div>
+                                        <p class="font-semibold text-slate-800 text-xs sm:text-sm md:text-base">ช้อนตวงตัวอย่าง 1 กรัม</p>
+                                        <p class="text-[11px] text-slate-500 font-body">ตวงปริมาณตัวอย่าง 1–2 กรัม</p>
+                                    </div>
+                                </div>
+                                <span class="px-2.5 py-1 rounded-full bg-lab-100 text-lab-900 font-bold text-xs sm:text-sm whitespace-nowrap">1 อัน</span>
+                            </div>
+
+                            <!-- รายการ 3 -->
+                            <div class="flex items-center justify-between p-2.5 md:p-3 rounded-xl bg-white border border-slate-200/80 shadow-sm">
+                                <div class="flex items-center gap-2.5">
+                                    <div class="w-9 h-9 md:w-10 md:h-10 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center border border-rose-100 flex-shrink-0">
+                                        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M10 3h4v3l2 2v11a2 2 0 01-2 2h-4a2 2 0 01-2-2V8l2-2V3z"/>
+                                            <path stroke-linecap="round" d="M8 13h8"/>
+                                        </svg>
+                                    </div>
+                                    <div>
+                                        <p class="font-semibold text-slate-800 text-xs sm:text-sm md:text-base">กรดเกลือ (HCl) 50%</p>
+                                        <p class="text-[11px] text-slate-500 font-body">ทดสอบการเกิดฟองก๊าซ CO₂</p>
+                                    </div>
+                                </div>
+                                <span class="px-2.5 py-1 rounded-full bg-rose-100 text-rose-900 font-bold text-xs sm:text-sm whitespace-nowrap">30 mL</span>
+                            </div>
+
+                            <!-- รายการ 4 -->
+                            <div class="flex items-center justify-between p-2.5 md:p-3 rounded-xl bg-white border border-slate-200/80 shadow-sm">
+                                <div class="flex items-center gap-2.5">
+                                    <div class="w-9 h-9 md:w-10 md:h-10 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center border border-amber-100 flex-shrink-0">
+                                        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M10 3h4v3l2 2v11a2 2 0 01-2 2h-4a2 2 0 01-2-2V8l2-2V3z"/>
+                                            <path stroke-linecap="round" d="M8 14h8"/>
+                                        </svg>
+                                    </div>
+                                    <div>
+                                        <p class="font-semibold text-slate-800 text-xs sm:text-sm md:text-base">Ammonium molybdate 10%</p>
+                                        <p class="text-[11px] text-slate-500 font-body">ทดสอบการเกิดตะกอนสีเหลือง</p>
+                                    </div>
+                                </div>
+                                <span class="px-2.5 py-1 rounded-full bg-amber-100 text-amber-900 font-bold text-xs sm:text-sm whitespace-nowrap">30 mL</span>
+                            </div>
+
+                            <!-- รายการ 5 -->
+                            <div class="flex items-center justify-between p-2.5 md:p-3 rounded-xl bg-white border border-slate-200/80 shadow-sm md:landscape:col-span-2">
+                                <div class="flex items-center gap-2.5">
+                                    <div class="w-9 h-9 md:w-10 md:h-10 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center border border-emerald-100 flex-shrink-0">
+                                        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                                            <rect x="5" y="3" width="14" height="18" rx="2"/>
+                                            <path stroke-linecap="round" d="M5 7h14M9 12h6M9 16h4"/>
+                                        </svg>
+                                    </div>
+                                    <div>
+                                        <p class="font-semibold text-slate-800 text-xs sm:text-sm md:text-base">ตัวอย่างทดสอบ (หินฝุ่น และ Dicalcium Phosphate)</p>
+                                        <p class="text-[11px] text-slate-500 font-body">ตัวอย่างมาตรฐานสำหรับเปรียบเทียบปฏิกิริยา</p>
+                                    </div>
+                                </div>
+                                <span class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-900 font-bold text-xs sm:text-sm whitespace-nowrap">2 ชนิดเท่านั้น</span>
+                            </div>
+                        </div>
+
+                        <!-- กล่องข้อควรระวัง -->
+                        <div class="rounded-2xl bg-gradient-to-r from-rose-50 to-pink-50 border-2 border-rose-300 p-3.5 md:p-4 shadow-sm">
+                            <div class="flex items-center gap-2 mb-1.5">
+                                <div class="w-7 h-7 rounded-full bg-rose-600 text-white flex items-center justify-center flex-shrink-0">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+                                    </svg>
+                                </div>
+                                <h3 class="text-sm sm:text-base font-bold text-rose-800">ข้อควรระวังในการทดสอบ</h3>
+                            </div>
+                            <ul class="space-y-1 text-xs sm:text-sm font-body text-rose-950 pl-1">
+                                <li class="flex items-center gap-2">
+                                    <span class="text-rose-600 font-bold">•</span>
+                                    <span>สวมแว่นตานิรภัย ถุงมือ และเสื้อกาวน์ทุกครั้ง</span>
+                                </li>
+                                <li class="flex items-center gap-2">
+                                    <span class="text-rose-600 font-bold">•</span>
+                                    <span><strong>HCl 50%</strong> เป็นสารกัดกร่อน หยดอย่างช้า ๆ</span>
+                                </li>
+                                <li class="flex items-center gap-2">
+                                    <span class="text-rose-600 font-bold">•</span>
+                                    <span>ทำงานในตู้ดูดควัน และ<strong>ห้ามใช้สารร่วมกัน</strong></span>
+                                </li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <!-- ส่วนท้ายหน้า 3 -->
+                    <div class="pt-2.5 border-t border-slate-200/80 flex items-center justify-between text-xs md:text-sm text-slate-400 mt-2">
+                        <span>หน้า 3 / 6</span>
+                        <span class="text-lab-700 font-medium">แตะหรือปัดเพื่อดูวิธีการทดสอบ &rarr;</span>
+                    </div>
+                    <div class="corner-curl"></div>
+                </div>
+                <div class="face face-back"></div>
+            </div>
+
+            <!-- แผ่นที่ 2 (หน้า 2: หลักการทดสอบ - อาศัยปฏิกิริยาเคมี 2 ขั้นตอน) -->
+            <div class="sheet" id="sheet2" style="z-index: 50;" data-page="2">
+                <div class="face face-front paper-texture border border-slate-200/90 p-5 sm:p-7 md:p-8 flex flex-col justify-between">
+                    <div class="page-scroll overflow-y-auto pr-1">
+                        <!-- ส่วนหัวหน้า 2 -->
+                        <div class="flex items-center justify-between border-b-2 border-lab-400/60 pb-2.5 md:pb-3 mb-4">
+                            <div class="flex items-center gap-2.5">
+                                <span class="w-7 h-7 md:w-9 md:h-9 rounded-lg bg-lab-700 text-white flex items-center justify-center text-sm md:text-base font-bold shadow-sm">2</span>
+                                <h2 class="text-lg sm:text-xl md:text-2xl font-bold text-slate-800">หลักการทดสอบ</h2>
+                            </div>
+                            <span class="text-[11px] md:text-xs font-medium px-2.5 py-1 rounded-full bg-rose-100 text-rose-700">ปฏิกิริยาเคมี 2 ขั้นตอน</span>
+                        </div>
+
+                        <p class="text-sm sm:text-base font-semibold text-rose-700 mb-3">
+                            อาศัยปฏิกิริยาเคมี 2 ขั้นตอน ในการจำแนกหินฝุ่นและฟอสเฟต:
+                        </p>
+
+                        <!-- ขั้นตอนปฏิกิริยาที่ 1 -->
+                        <div class="bg-white rounded-2xl p-4 md:p-5 border border-sky-200 shadow-sm mb-3.5">
+                            <div class="flex items-start gap-3">
+                                <span class="w-7 h-7 rounded-full bg-lab-600 text-white font-bold text-sm flex items-center justify-center flex-shrink-0 mt-0.5">1</span>
+                                <div class="flex-1">
+                                    <h3 class="text-sm sm:text-base md:text-lg font-bold text-slate-800">
+                                        ปฏิกิริยากับกรดเกลือ (HCl) 50%
+                                    </h3>
+                                    <p class="font-body text-xs sm:text-sm md:text-base text-slate-600 mt-1">
+                                        หินฝุ่น (<strong class="text-slate-800">CaCO₃</strong>) จะทำปฏิกิริยากับกรดเกลือ เกิดฟองก๊าซคาร์บอนไดออกไซด์ (<strong class="text-sky-700">CO₂</strong>) ฟู่ขึ้นมาอย่างชัดเจน
+                                    </p>
+                                    <!-- สมการเคมี -->
+                                    <div class="mt-2.5 px-3 py-2.5 rounded-xl bg-amber-100/90 border border-amber-300 text-center font-sans font-bold text-xs sm:text-sm md:text-base text-slate-900 tracking-wide">
+                                        CaCO₃ + 2HCl &rarr; CaCl₂ + CO₂<span class="text-rose-600 font-extrabold">&uarr;</span> + H₂O
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- ขั้นตอนปฏิกิริยาที่ 2 -->
+                        <div class="bg-white rounded-2xl p-4 md:p-5 border border-amber-200 shadow-sm mb-4">
+                            <div class="flex items-start gap-3">
+                                <span class="w-7 h-7 rounded-full bg-lab-600 text-white font-bold text-sm flex items-center justify-center flex-shrink-0 mt-0.5">2</span>
+                                <div class="flex-1">
+                                    <h3 class="text-sm sm:text-base md:text-lg font-bold text-slate-800">
+                                        ปฏิกิริยากับแอมโมเนียมโมลิบเดต 10%
+                                    </h3>
+                                    <p class="font-body text-xs sm:text-sm md:text-base text-slate-600 mt-1">
+                                        ใช้ตรวจสอบการมีฟอสเฟต (Dicalcium Phosphate) โดยจะทำปฏิกิริยาเกิดเป็น <strong class="text-rose-600 font-bold">ตะกอนสีเหลือง</strong> อย่างชัดเจน
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- แผนภาพสรุปเปรียบเทียบ -->
+                        <div class="grid grid-cols-2 gap-3 bg-lab-50/90 p-3.5 rounded-2xl border border-lab-200">
+                            <div class="bg-white p-3 rounded-xl border border-sky-200 text-center">
+                                <span class="inline-block px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-800 text-xs font-bold mb-1">หินฝุ่น (CaCO₃)</span>
+                                <p class="text-xs font-body text-slate-600">ทำปฏิกิริยากับ HCl 50%</p>
+                                <p class="text-sm font-bold text-sky-700 mt-1">เกิดฟองก๊าซ CO₂</p>
+                            </div>
+                            <div class="bg-white p-3 rounded-xl border border-amber-200 text-center">
+                                <span class="inline-block px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-xs font-bold mb-1">ฟอสเฟต (DCP)</span>
+                                <p class="text-xs font-body text-slate-600">ทำปฏิกิริยากับ Molybdate</p>
+                                <p class="text-sm font-bold text-amber-600 mt-1">เกิดตะกอนสีเหลือง</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- ส่วนท้ายหน้า 2 -->
+                    <div class="pt-2.5 border-t border-slate-200/80 flex items-center justify-between text-xs md:text-sm text-slate-400 mt-2">
+                        <span>หน้า 2 / 6</span>
+                        <span class="text-lab-700 font-medium">แตะหรือปัดเพื่อดูอุปกรณ์และสารเคมี &rarr;</span>
+                    </div>
+                    <div class="corner-curl"></div>
+                </div>
+                <div class="face face-back"></div>
+            </div>
+
+            <!-- แผ่นที่ 1 (หน้า 1: หน้าปก - อยู่บนสุด) -->
+            <div class="sheet" id="sheet1" style="z-index: 60;" data-page="1">
+                <div class="face face-front bg-gradient-to-br from-lab-700 via-lab-800 to-sky-950 text-white p-6 sm:p-8 md:p-10 flex flex-col justify-between relative overflow-hidden">
+                    
+                    <!-- ลวดลายตกแต่งพื้นหลังหน้าปก -->
+                    <div class="absolute -top-16 -right-16 w-64 h-64 md:w-80 md:h-80 rounded-full bg-sky-400/20 blur-2xl pointer-events-none"></div>
+                    <div class="absolute -bottom-20 -left-16 w-72 h-72 md:w-96 md:h-96 rounded-full bg-gold-400/15 blur-2xl pointer-events-none"></div>
+                    <div class="absolute inset-3 md:inset-4 border border-white/25 rounded-2xl pointer-events-none"></div>
+
+                    <!-- ป้ายหัวเรื่องด้านบน -->
+                    <div class="relative z-10 flex items-center justify-between">
+                        <span class="px-3 py-1 md:px-4 md:py-1.5 rounded-full bg-white/15 backdrop-blur-sm border border-white/25 text-xs md:text-sm font-medium tracking-wide text-sky-100">
+                            MINERAL ADULTERATION TEST KIT
+                        </span>
+                        <span class="text-xs md:text-sm font-semibold text-sky-200">6 PAGES</span>
+                    </div>
+
+                    <!-- ตรงกลางหน้าปก: ไอคอนกราฟิก + ชื่อเรื่อง -->
+                    <div class="relative z-10 flex flex-col items-center text-center my-auto py-3">
+                        <!-- ภาพประกอบ SVG จานหลุม ขวดกรด และแว่นขยาย -->
+                        <div class="w-32 h-32 sm:w-36 sm:h-36 md:w-44 md:h-44 rounded-3xl bg-white/15 backdrop-blur-md border border-white/30 shadow-xl flex items-center justify-center mb-5 md:mb-7 animate-float">
+                            <svg class="w-24 h-24 md:w-32 md:h-32" viewBox="0 0 100 100" fill="none">
+                                <!-- ขวดสารเคมีด้านหลัง -->
+                                <path d="M58 16H72M61 16V28L48 56C46.8 58.8 48.8 62 52 62H78C81.2 62 83.2 58.8 82 56L69 28V16" stroke="#E0F2FE" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+                                <!-- สารละลายสีเหลืองฟอสเฟต -->
+                                <path d="M52.5 48L49.5 55C48.8 56.8 50 59 52 59H78C80 59 81.2 56.8 80.5 55L77.5 48H52.5Z" fill="#FACC15"/>
+                                <!-- ฟองก๊าซ CO2 -->
+                                <circle cx="62" cy="40" r="2.2" fill="#BAE6FD"/>
+                                <circle cx="68" cy="34" r="1.8" fill="#BAE6FD"/>
+                                <!-- กองผงแร่ธาตุสีขาวนวล -->
+                                <path d="M16 76C22 60 32 54 38 54C44 54 54 60 60 76H16Z" fill="#F8FAFC" stroke="#94A3B8" stroke-width="2"/>
+                                <!-- แว่นขยายตรวจสอบ -->
+                                <circle cx="38" cy="64" r="14" fill="#38BDF8" fill-opacity="0.25" stroke="#FDE047" stroke-width="3.5"/>
+                                <path d="M48 74L58 84" stroke="#FDE047" stroke-width="4.5" stroke-linecap="round"/>
+                            </svg>
+                        </div>
+
+                        <h2 class="text-xl sm:text-2xl md:text-3xl font-bold leading-snug tracking-tight text-white drop-shadow-sm mb-3">
+                            ชุดทดสอบการปลอมปนหินฝุ่น<br>ในกระดูกป่นหรือไดแคลเซียมฟอสเฟต
+                        </h2>
+
+                        <!-- แถบไฮไลท์สีเหลืองตามแบบโปสเตอร์ -->
+                        <div class="px-4 py-1.5 rounded-full bg-gold-400 text-slate-950 font-bold text-xs sm:text-sm md:text-base shadow-md mb-4">
+                            ตรวจง่าย รู้ผลไว ใน 3 ขั้นตอน
+                        </div>
+
+                        <p class="text-xs sm:text-sm md:text-base text-sky-100/90 font-body max-w-xs md:max-w-md leading-relaxed">
+                            คู่มือการตรวจสอบคุณภาพและการปลอมปนของหินฝุ่น (CaCO₃) ในวัตถุดิบอาหารสัตว์กลุ่มแคลเซียมและฟอสฟอรัส
+                        </p>
+                    </div>
+
+                    <!-- ปุ่มเริ่มเปิดอ่านด้านล่างหน้าปก -->
+                    <div class="relative z-10 flex flex-col items-center">
+                        <div class="inline-flex items-center gap-2.5 px-6 py-3 md:px-8 md:py-3.5 rounded-full bg-white text-lab-900 font-bold text-xs sm:text-sm md:text-base shadow-lg hover:bg-sky-50 transition">
+                            <span>แตะเพื่อเปิดอ่านคู่มือ</span>
+                            <svg class="w-4 h-4 md:w-5 md:h-5 text-lab-600 animate-bounce" style="animation-direction: alternate;" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6"/>
+                            </svg>
+                        </div>
+                    </div>
+
+                    <div class="corner-curl"></div>
+                </div>
+                <div class="face face-back"></div>
+            </div>
+
+        </div>
+    </main>
+
+    <!-- แถบควบคุมการเปลี่ยนหน้าด้านล่าง (Navigation Bar) -->
+    <footer class="w-full max-w-[560px] md:max-w-[660px] md:landscape:max-w-[760px] mt-3 md:mt-4 flex flex-col items-center gap-2.5">
+        <div class="flex items-center justify-between w-full bg-white/90 backdrop-blur-md px-3 py-2 md:px-4 md:py-2.5 rounded-2xl shadow-sm border border-slate-200/80">
+            <!-- ปุ่มย้อนกลับ -->
+            <button id="prevBtn" type="button" disabled class="inline-flex items-center gap-1.5 px-4 py-2.5 md:px-5 md:py-3 rounded-xl text-xs sm:text-sm md:text-base font-semibold bg-slate-100 text-slate-700 hover:bg-lab-100 hover:text-lab-900 disabled:opacity-40 disabled:pointer-events-none transition active:scale-95">
+                <svg class="w-4 h-4 md:w-5 md:h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/>
+                </svg>
+                <span>หน้าก่อนหน้า</span>
+            </button>
+
+            <!-- จุดบอกตำแหน่งหน้า (Page Dots) -->
+            <div class="flex items-center gap-1 md:gap-2" id="pageDots">
+                <button type="button" onclick="goToPage(1)" class="p-1.5 sm:p-2 group" aria-label="หน้าที่ 1">
+                    <span class="block w-6 sm:w-7 md:w-8 h-2.5 md:h-3 rounded-full bg-lab-700 transition-all"></span>
+                </button>
+                <button type="button" onclick="goToPage(2)" class="p-1.5 sm:p-2 group" aria-label="หน้าที่ 2">
+                    <span class="block w-2.5 md:w-3 h-2.5 md:h-3 rounded-full bg-slate-300 group-hover:bg-lab-400 transition-all"></span>
+                </button>
+                <button type="button" onclick="goToPage(3)" class="p-1.5 sm:p-2 group" aria-label="หน้าที่ 3">
+                    <span class="block w-2.5 md:w-3 h-2.5 md:h-3 rounded-full bg-slate-300 group-hover:bg-lab-400 transition-all"></span>
+                </button>
+                <button type="button" onclick="goToPage(4)" class="p-1.5 sm:p-2 group" aria-label="หน้าที่ 4">
+                    <span class="block w-2.5 md:w-3 h-2.5 md:h-3 rounded-full bg-slate-300 group-hover:bg-lab-400 transition-all"></span>
+                </button>
+                <button type="button" onclick="goToPage(5)" class="p-1.5 sm:p-2 group" aria-label="หน้าที่ 5">
+                    <span class="block w-2.5 md:w-3 h-2.5 md:h-3 rounded-full bg-slate-300 group-hover:bg-lab-400 transition-all"></span>
+                </button>
+                <button type="button" onclick="goToPage(6)" class="p-1.5 sm:p-2 group" aria-label="หน้าที่ 6">
+                    <span class="block w-2.5 md:w-3 h-2.5 md:h-3 rounded-full bg-slate-300 group-hover:bg-lab-400 transition-all"></span>
+                </button>
+            </div>
+
+            <!-- ปุ่มถัดไป -->
+            <button id="nextBtn" type="button" class="inline-flex items-center gap-1.5 px-4 py-2.5 md:px-5 md:py-3 rounded-xl text-xs sm:text-sm md:text-base font-semibold bg-lab-700 text-white hover:bg-lab-800 disabled:opacity-40 disabled:pointer-events-none shadow-sm transition active:scale-95">
+                <span>หน้าถัดไป</span>
+                <svg class="w-4 h-4 md:w-5 md:h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/>
+                </svg>
+            </button>
+        </div>
+    </footer>
+
+    <script>
+        // ตัวแปรจัดการสถานะของ Flip Book
+        const totalPages = 6;
+        let currentPage = 1;
+        let soundEnabled = true;
+
+        // อ้างอิง DOM Elements
+        const sheets = [
+            document.getElementById('sheet1'),
+            document.getElementById('sheet2'),
+            document.getElementById('sheet3'),
+            document.getElementById('sheet4'),
+            document.getElementById('sheet5'),
+            document.getElementById('sheet6')
+        ];
+        const prevBtn = document.getElementById('prevBtn');
+        const nextBtn = document.getElementById('nextBtn');
+        const pageIndicator = document.getElementById('pageIndicator');
+        const pageDots = document.getElementById('pageDots').children;
+        const soundToggleBtn = document.getElementById('soundToggleBtn');
+        const soundOnIcon = document.getElementById('soundOnIcon');
+        const soundOffIcon = document.getElementById('soundOffIcon');
+
+        // ฟังก์ชันสร้างเสียงพลิกหน้ากระดาษแบบนุ่มนวลด้วย Web Audio API
+        function playPageFlipSound() {
+            if (!soundEnabled) return;
+            try {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                if (!AudioContext) return;
+                const ctx = new AudioContext();
+                
+                const bufferSize = ctx.sampleRate * 0.22;
+                const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+                const data = buffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) {
+                    data[i] = (Math.random() * 2 - 1) * Math.sin((i / bufferSize) * Math.PI);
+                }
+
+                const noise = ctx.createBufferSource();
+                noise.buffer = buffer;
+
+                const filter = ctx.createBiquadFilter();
+                filter.type = 'bandpass';
+                filter.frequency.setValueAtTime(900, ctx.currentTime);
+                filter.frequency.exponentialRampToValueAtTime(450, ctx.currentTime + 0.22);
+                filter.Q.value = 1.2;
+
+                const gain = ctx.createGain();
+                gain.gain.setValueAtTime(0.01, ctx.currentTime);
+                gain.gain.linearRampToValueAtTime(0.18, ctx.currentTime + 0.05);
+                gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.22);
+
+                noise.connect(filter);
+                filter.connect(gain);
+                gain.connect(ctx.destination);
+
+                noise.start();
+            } catch (e) {
+                // ข้ามหากเบราว์เซอร์บล็อก AudioContext
+            }
+        }
+
+        // สลับเปิด/ปิดเสียง
+        soundToggleBtn.addEventListener('click', () => {
+            soundEnabled = !soundEnabled;
+            soundOnIcon.classList.toggle('hidden', !soundEnabled);
+            soundOffIcon.classList.toggle('hidden', soundEnabled);
+        });
+
+        // ฟังก์ชันอัปเดตการแสดงผลของหนังสือและปุ่มควบคุม
+        function updateBookUI() {
+            sheets.forEach((sheet, index) => {
+                const pageNum = index + 1;
+                if (pageNum < currentPage) {
+                    sheet.classList.add('flipped');
+                    sheet.style.zIndex = pageNum;
+                } else {
+                    sheet.classList.remove('flipped');
+                    sheet.style.zIndex = (totalPages - index) * 10;
+                }
+            });
+
+            pageIndicator.textContent = currentPage;
+            prevBtn.disabled = currentPage === 1;
+            nextBtn.disabled = currentPage === totalPages;
+
+            Array.from(pageDots).forEach((dotBtn, idx) => {
+                const dotSpan = dotBtn.querySelector('span');
+                if (idx + 1 === currentPage) {
+                    dotSpan.className = 'block w-6 sm:w-7 md:w-8 h-2.5 md:h-3 rounded-full bg-lab-700 transition-all';
+                } else {
+                    dotSpan.className = 'block w-2.5 md:w-3 h-2.5 md:h-3 rounded-full bg-slate-300 group-hover:bg-lab-400 transition-all';
+                }
+            });
+        }
+
+        // ไปยังหน้าที่ระบุ
+        function goToPage(targetPage) {
+            if (targetPage < 1 || targetPage > totalPages || targetPage === currentPage) return;
+            currentPage = targetPage;
+            playPageFlipSound();
+            updateBookUI();
+        }
+
+        // เปิดหน้าถัดไป
+        function nextPage() {
+            if (currentPage < totalPages) {
+                goToPage(currentPage + 1);
+            }
+        }
+
+        // ย้อนกลับหน้าก่อนหน้า
+        function prevPage() {
+            if (currentPage > 1) {
+                goToPage(currentPage - 1);
+            }
+        }
+
+        // กลับไปหน้าปก (หน้า 1)
+        function resetBook(event) {
+            if (event) event.stopPropagation();
+            goToPage(1);
+        }
+
+        // ผูก Event กับปุ่มกด
+        nextBtn.addEventListener('click', nextPage);
+        prevBtn.addEventListener('click', prevPage);
+
+        // คลิกที่แผ่นกระดาษเพื่อพลิกหน้าถัดไป (ยกเว้นหน้าสุดท้าย)
+        sheets.forEach((sheet, index) => {
+            if (index < totalPages - 1) {
+                sheet.addEventListener('click', () => {
+                    if (currentPage === index + 1) {
+                        nextPage();
+                    }
+                });
+            }
+        });
+
+        // รองรับการกดปุ่มลูกศรซ้าย/ขวาบนคีย์บอร์ด
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowRight') nextPage();
+            if (e.key === 'ArrowLeft') prevPage();
+        });
+
+        // รองรับการปัดหน้าจอ (Swipe) บนมือถือและแท็บเล็ต
+        let touchStartX = 0;
+        let touchEndX = 0;
+        const bookScene = document.getElementById('bookScene');
+
+        bookScene.addEventListener('touchstart', (e) => {
+            touchStartX = e.changedTouches[0].screenX;
+        }, { passive: true });
+
+        bookScene.addEventListener('touchend', (e) => {
+            touchEndX = e.changedTouches[0].screenX;
+            const swipeDistance = touchStartX - touchEndX;
+            if (Math.abs(swipeDistance) > 45) {
+                if (swipeDistance > 0) {
+                    nextPage();
+                } else {
+                    prevPage();
+                }
+            }
+        }, { passive: true });
+
+        // เริ่มต้นแสดงผล
+        updateBookUI();
+    </script>
+</body>
+</html>
